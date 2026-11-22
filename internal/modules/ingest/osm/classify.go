@@ -199,6 +199,13 @@ var waterIgnored = map[string]bool{
 	"stream_pool": true, "lock": true,
 }
 
+// waterSeaLike are natural=water subtypes that are arms of the sea, not
+// lakes: Port Jackson (Sydney) is natural=water plus the OSM harbor value
+// (British spelling, below) and read as a 5,100 ha "lake" before.
+var waterSeaLike = map[string]bool{
+	"harbour": true, "bay": true, //nolint:misspell // OSM tag value "cove": true, "sea": true, "ocean": true, "strait": true,
+}
+
 // layerOf maps tags to an environment layer and (for water) its kind.
 // Priority when a feature carries several: campsite, water, protected, wood.
 func layerOf(tags map[string]string) (layer, kind string) {
@@ -245,6 +252,8 @@ func waterKind(tags map[string]string) string {
 			return WaterCanal
 		case w == "pond":
 			return WaterPond
+		case waterSeaLike[w]:
+			return WaterSea
 		case w == "stream":
 			return ""
 		default:

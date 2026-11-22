@@ -16,6 +16,9 @@ func TestClassifyEnvLayers(t *testing.T) {
 		{"lake", map[string]string{"natural": "water", "water": "lake"}, LayerWater, WaterLake},
 		{"untyped water is lake-ish", map[string]string{"natural": "water"}, LayerWater, WaterLake},
 		{"pond tag", map[string]string{"natural": "water", "water": "pond"}, LayerWater, WaterPond},
+		{"harbour is sea", map[string]string{"natural": "water", "water": "harbour"}, LayerWater, WaterSea}, //nolint:misspell // OSM tag value
+		{"bay is sea", map[string]string{"natural": "water", "water": "bay"}, LayerWater, WaterSea},
+		{"lagoon stays lake", map[string]string{"natural": "water", "water": "lagoon"}, LayerWater, WaterLake},
 		{"river area", map[string]string{"natural": "water", "water": "river"}, LayerWater, WaterRiver},
 		{"riverbank", map[string]string{"waterway": "riverbank"}, LayerWater, WaterRiver},
 		{"river line", map[string]string{"waterway": "river"}, LayerWater, WaterRiver},
