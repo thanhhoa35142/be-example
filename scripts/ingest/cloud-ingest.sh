@@ -94,8 +94,16 @@ fetch() { # fetch <extract> — atomic: .part then rename, validated header
   dest=$(pbf_path "$extract")
   part="$dest.part"
   [ -s "$dest" ] && return 0
-  curl -fsSL --retry 5 --retry-delay 10 --retry-all-errors \
-    -o "$part" "$GEOFABRIK_BASE/$extract.osm.pbf" || { rm -f "$part"; return 1; }
+  # Geofabrik moved each extract into its own folder (2026-11):
+  # europe/germany/berlin-latest -> europe/germany/berlin/berlin-latest.osm.pbf.
+  # Its redirect from the old URL drops the continent for nested regions
+  # (-> germany/berlin/..., a 404), so build the new URL; old one as fallback.
+  local region=${extract%-latest} url_new url_old
+  url_new="$GEOFABRIK_BASE/$region/$(basename "$region")-latest.osm.pbf"
+  url_old="$GEOFABRIK_BASE/$extract.osm.pbf"
+  curl -fsSL --retry 5 --retry-delay 10 --retry-all-errors -o "$part" "$url_new" ||
+    curl -fsSL --retry 2 --retry-delay 10 -o "$part" "$url_old" ||
+    { rm -f "$part"; return 1; }
   # -F pbf: the .part suffix hides the format from osmium
   osmium fileinfo -F pbf "$part" >/dev/null || { rm -f "$part"; return 1; }
   mv "$part" "$dest"
