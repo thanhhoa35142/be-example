@@ -89,6 +89,21 @@ mapfile -t EXTRACTS < <(cut -f10 "$SELECTED" | awk '!seen[$0]++')
 
 pbf_path() { echo "$INGEST_EXTRACT_DIR/$(basename "$1").osm.pbf"; }
 
+fetch_dated() { # fetch_dated <region> <out>: newest dated snapshot that downloads
+  # "-latest" can point at a dated file that is not published yet (seen for
+  # us/* and australia/* in 2026-11). Fall back to the 3 newest dated
+  # snapshots listed in the region's folder (monthly ones always exist).
+  local region=$1 out=$2 name url
+  name=$(basename "$region")
+  while read -r url; do
+    echo "latest unavailable for $region, trying $url" >&2
+    curl -fsSL --retry 2 --retry-delay 10 -o "$out" "$url" && return 0
+  done < <(curl -fsSL "$GEOFABRIK_BASE/$region/" |
+    grep -oE "$name-[0-9]{6}\.osm\.pbf" | sort -u -r | head -3 |
+    sed "s|^|$GEOFABRIK_BASE/$region/|")
+  return 1
+}
+
 fetch() { # fetch <extract> — atomic: .part then rename, validated header
   local extract=$1 dest part start=$SECONDS
   dest=$(pbf_path "$extract")
@@ -103,6 +118,7 @@ fetch() { # fetch <extract> — atomic: .part then rename, validated header
   url_old="$GEOFABRIK_BASE/$extract.osm.pbf"
   curl -fsSL --retry 5 --retry-delay 10 --retry-all-errors -o "$part" "$url_new" ||
     curl -fsSL --retry 2 --retry-delay 10 -o "$part" "$url_old" ||
+    fetch_dated "$region" "$part" ||
     { rm -f "$part"; return 1; }
   # -F pbf: the .part suffix hides the format from osmium
   osmium fileinfo -F pbf "$part" >/dev/null || { rm -f "$part"; return 1; }
